@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head><title>MediQueue - Clinic Token Portal</title></head>
+<body style="font-family: Arial; max-width: 600px; margin: 40px auto;">
+  <h2>MediQueue Clinic Appointment & Live Token System</h2>
+  <input id="name" placeholder="Patient Name" />
+  <input id="doc" placeholder="Doctor Name" />
+  <button onclick="book()">Generate Token</button>
+  <h3>Live Queue</h3>
+  <ul id="queue"></ul>
+  <script>
+    const API = 'http://localhost:5000/api';
+    async function load() {
+      const res = await fetch(API + '/queue');
+      const data = await res.json();
+      document.getElementById('queue').innerHTML = data.map(p => `<li>Token #${p.tokenNumber}: ${p.patientName} (${p.doctor}) - ${p.status}</li>`).join('');
+    }
+    async function book() {
+      await fetch(API + '/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientName: document.getElementById('name').value, doctor: document.getElementById('doc').value })
+      });
+      load();
+    }
+    load();
+  </script>
+</body>
+</html>
