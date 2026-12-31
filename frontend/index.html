@@ -3,16 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MediQueue - 30s Smart Consultation & Live Queue</title>
+  <title>MediQueue - Smart Consultation & Live Queue</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
     body { background: #f1f5f9; margin: 0; padding: 24px; color: #0f172a; }
-    .container { max-width: 900px; margin: 0 auto; }
+    .container { max-width: 920px; margin: 0 auto; }
+
     .header { background: #0f172a; color: #fff; padding: 22px 28px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .header h1 { margin: 0 0 6px; font-size: 22px; }
     .header p { margin: 0; color: #94a3b8; font-size: 13px; }
-    .reset-btn { background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 8px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; }
-    .reset-btn:hover { background: #475569; }
+
+    .role-tabs { display: flex; gap: 8px; }
+    .role-btn { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .role-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+    .doctor-bar { background: #fff7ed; border: 2px solid #f97316; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; display: none; }
+    .doctor-bar.visible { display: block; }
+    .doctor-bar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+    .doctor-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .doctor-controls select, .doctor-controls input { padding: 9px 12px; border: 1px solid #fdba74; border-radius: 8px; font-size: 13px; background: #fff; }
+    .btn-save-time { background: #ea580c; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-stop { background: #dc2626; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-resume { background: #16a34a; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-reset { background: #475569; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+
+    .stopped-banner { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 14px 18px; border-radius: 10px; margin-bottom: 20px; font-weight: 600; display: none; }
+    .stopped-banner.visible { display: block; }
 
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
     .stat-card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
@@ -22,15 +38,15 @@
     .booking-box { background: #fff; padding: 18px; border-radius: 10px; display: flex; gap: 10px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .booking-box input { flex: 1; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
     .booking-box button { background: #2563eb; color: #fff; border: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .booking-box button:hover { background: #1d4ed8; }
 
     .now-serving { background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .now-serving.paused { background: #fef2f2; border-color: #ef4444; }
     .now-serving-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
     .badge-live { background: #10b981; color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .badge-paused { background: #ef4444; color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .progress-wrap { background: #d1fae5; height: 12px; border-radius: 999px; overflow: hidden; margin-top: 14px; }
     .progress-bar { background: #059669; height: 100%; transition: width 0.5s linear; }
     .complete-btn { background: #059669; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .complete-btn:hover { background: #047857; }
 
     .queue-section { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .queue-item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-bottom: 1px solid #e2e8f0; }
@@ -46,9 +62,41 @@
     <div class="header">
       <div>
         <h1>MediQueue Clinic Appointment &amp; Live Token System</h1>
-        <p>Consultation Slot: 30 Seconds per Patient &bull; Auto-Advancing Live Queue</p>
+        <p id="header-subtitle">Consultation Slot: 30s per Patient &bull; Live Queue Tracker</p>
       </div>
-      <button class="reset-btn" onclick="resetQueue()">Reset Demo (#101)</button>
+      <div class="role-tabs">
+        <button id="tab-patient" class="role-btn active" onclick="switchRole('patient')">Patient View</button>
+        <button id="tab-doctor" class="role-btn" onclick="switchRole('doctor')">Doctor Panel &#128274;</button>
+      </div>
+    </div>
+
+    <!-- DOCTOR-ONLY CONTROL PANEL -->
+    <div id="doctor-panel" class="doctor-bar">
+      <div class="doctor-bar-header">
+        <strong style="color:#9a3412;">&#129658; Doctor Consultation Controls (Authorized Access Only)</strong>
+        <span style="font-size:12px;color:#c2410c;">Changes apply immediately to all patient screens</span>
+      </div>
+      <div class="doctor-controls">
+        <button id="btn-toggle-stop" class="btn-stop" onclick="toggleStopConsultation()">&#9208; Stop Consultation</button>
+
+        <label style="font-size:13px;font-weight:600;color:#7c2d12;">Slot Time:</label>
+        <select id="preset-duration" onchange="applyPresetDuration()">
+          <option value="15">15 Seconds (Quick Demo)</option>
+          <option value="30" selected>30 Seconds (Demo)</option>
+          <option value="60">1 Minute</option>
+          <option value="300">5 Minutes</option>
+          <option value="600">10 Minutes (Standard)</option>
+        </select>
+        <input id="custom-seconds" type="number" min="5" max="3600" placeholder="Custom sec" style="width:110px;" />
+        <button class="btn-save-time" onclick="updateConsultationTime()">Update Time</button>
+
+        <button class="btn-reset" onclick="resetQueue()">Reset Queue (#101)</button>
+      </div>
+    </div>
+
+    <!-- VISIBLE TO PATIENTS & DOCTORS WHEN DOCTOR STOPS CONSULTATIONS -->
+    <div id="stopped-banner" class="stopped-banner">
+      &#9888; Consultations are temporarily paused by the Doctor. Please remain seated—the queue will resume shortly.
     </div>
 
     <div class="stats">
@@ -73,9 +121,33 @@
 
   <script>
     const API_BASE = '/api';
-    const SLOT_SECS = 30;
+    const DOCTOR_PIN = '1234';
+    let currentRole = 'patient';
+    let doctorUnlocked = false;
     let currentList = [];
+    let clinicSettings = { slotDurationSecs: 30, isStopped: false };
     let isSyncing = false;
+
+    function switchRole(role) {
+      if (role === 'doctor' && !doctorUnlocked) {
+        const entered = prompt('Enter Doctor Access PIN (Default: 1234):');
+        if (entered !== DOCTOR_PIN) {
+          alert('Incorrect PIN. Only the Doctor can access consultation controls.');
+          return;
+        }
+        doctorUnlocked = true;
+      }
+      currentRole = role;
+      document.getElementById('tab-patient').classList.toggle('active', role === 'patient');
+      document.getElementById('tab-doctor').classList.toggle('active', role === 'doctor');
+      document.getElementById('doctor-panel').classList.toggle('visible', role === 'doctor');
+      renderQueue();
+    }
+
+    function applyPresetDuration() {
+      const val = document.getElementById('preset-duration').value;
+      document.getElementById('custom-seconds').value = val;
+    }
 
     async function loadQueue() {
       if (isSyncing) return;
@@ -83,7 +155,9 @@
       try {
         const res = await fetch(`${API_BASE}/queue`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        currentList = await res.json();
+        const data = await res.json();
+        currentList = data.queue || [];
+        clinicSettings = data.settings || { slotDurationSecs: 30, isStopped: false };
         renderQueue();
       } catch (e) {
         console.error('Queue fetch error:', e);
@@ -124,12 +198,56 @@
       await loadQueue();
     }
 
+    async function toggleStopConsultation() {
+      await fetch(`${API_BASE}/doctor/toggle-stop`, { method: 'PUT' });
+      await loadQueue();
+    }
+
+    async function updateConsultationTime() {
+      const customVal = document.getElementById('custom-seconds').value;
+      const presetVal = document.getElementById('preset-duration').value;
+      const slotDurationSecs = parseInt(customVal || presetVal, 10);
+      if (!slotDurationSecs || slotDurationSecs < 5) {
+        return alert('Please enter a valid duration (minimum 5 seconds).');
+      }
+      await fetch(`${API_BASE}/doctor/duration`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slotDurationSecs })
+      });
+      await loadQueue();
+    }
+
     async function resetQueue() {
       await fetch(`${API_BASE}/queue/reset`, { method: 'DELETE' });
       await loadQueue();
     }
 
+    function formatDuration(totalSecs) {
+      const m = Math.floor(totalSecs / 60);
+      const s = totalSecs % 60;
+      if (m === 0) return `${s}s`;
+      return `${m}m ${String(s).padStart(2, '0')}s`;
+    }
+
     function renderQueue() {
+      const slotSecs = clinicSettings.slotDurationSecs || 30;
+      const isStopped = clinicSettings.isStopped;
+
+      document.getElementById('header-subtitle').innerHTML =
+        `Consultation Slot: <strong>${formatDuration(slotSecs)}</strong> per Patient &bull; ${isStopped ? 'PAUSED BY DOCTOR' : 'Auto-Advancing Live Queue'}`;
+
+      document.getElementById('stopped-banner').classList.toggle('visible', isStopped);
+
+      const toggleBtn = document.getElementById('btn-toggle-stop');
+      if (isStopped) {
+        toggleBtn.className = 'btn-resume';
+        toggleBtn.innerHTML = '&#9654; Resume Consultation';
+      } else {
+        toggleBtn.className = 'btn-stop';
+        toggleBtn.innerHTML = '&#9208; Stop Consultation';
+      }
+
       const active = currentList.find(p => p.status === 'In Consultation');
       const others = currentList.filter(p => p.status !== 'In Consultation');
       const waitingCount = currentList.filter(p => p.status === 'Next Up' || p.status === 'Waiting').length;
@@ -141,24 +259,38 @@
 
       const activePanel = document.getElementById('active-panel');
       if (active) {
-        const started = active.startedAt ? new Date(active.startedAt).getTime() : Date.now();
-        const elapsedSec = Math.min(SLOT_SECS, Math.max(0, Math.floor((Date.now() - started) / 1000)));
-        const remSec = SLOT_SECS - elapsedSec;
-        const pct = Math.min(100, Math.round((elapsedSec / SLOT_SECS) * 100));
-
-        if (remSec === 0) {
-          loadQueue();
+        let remSec = slotSecs;
+        if (isStopped) {
+          remSec = active.pausedRemainingSecs != null ? active.pausedRemainingSecs : slotSecs;
+        } else {
+          const started = active.startedAt ? new Date(active.startedAt).getTime() : Date.now();
+          const elapsedSec = Math.min(slotSecs, Math.max(0, Math.floor((Date.now() - started) / 1000)));
+          remSec = slotSecs - elapsedSec;
+          if (remSec === 0) {
+            loadQueue();
+          }
         }
+        const pct = Math.min(100, Math.round(((slotSecs - remSec) / slotSecs) * 100));
+
+        // Only show "Complete Now & Call Next" button to the Doctor
+        const doctorActionBtn = currentRole === 'doctor'
+          ? `<button class="complete-btn" onclick="completeToken('${active._id}')">Complete Now &amp; Call Next &rarr;</button>`
+          : `<span style="font-size:12px;color:#065f46;font-weight:600;">Doctor Controlled</span>`;
 
         activePanel.innerHTML = `
-          <div class="now-serving">
+          <div class="now-serving ${isStopped ? 'paused' : ''}">
             <div class="now-serving-top">
               <div>
-                <span class="badge-live">IN CONSULTATION (30 SEC SLOT)</span>
+                <span class="${isStopped ? 'badge-paused' : 'badge-live'}">
+                  ${isStopped ? 'CONSULTATION STOPPED BY DOCTOR' : `IN CONSULTATION (${formatDuration(slotSecs)} SLOT)`}
+                </span>
                 <h2 style="margin:8px 0 2px;">Token #${active.tokenNumber}: ${active.patientName}</h2>
-                <div style="color:#065f46;font-size:14px;">Doctor: <strong>${active.doctor}</strong> &bull; Auto-Completes in: <strong>00:${String(remSec).padStart(2, '0')}s</strong></div>
+                <div style="color:${isStopped ? '#991b1b' : '#065f46'};font-size:14px;">
+                  Doctor: <strong>${active.doctor}</strong> &bull;
+                  ${isStopped ? `Paused at: <strong>${formatDuration(remSec)}</strong>` : `Time Remaining: <strong>${formatDuration(remSec)}</strong>`}
+                </div>
               </div>
-              <button class="complete-btn" onclick="completeToken('${active._id}')">Complete Now &amp; Call Next &rarr;</button>
+              ${doctorActionBtn}
             </div>
             <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
           </div>`;
@@ -175,7 +307,7 @@
       listEl.innerHTML = others.map(item => {
         if (item.status === 'Next Up') {
           return `<div class="queue-item">
-            <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#b45309;">Status: Next Up (Enters consultation automatically after current 30s slot)</small></div>
+            <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#b45309;">Status: Next Up (Enters consultation after current slot)</small></div>
             <span class="tag tag-next">NEXT UP</span>
           </div>`;
         }
@@ -186,8 +318,8 @@
           </div>`;
         }
         return `<div class="queue-item">
-          <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#64748b;">Estimated Wait: ~${item.estimatedWaitSecs} secs</small></div>
-          <span class="tag tag-wait">WAITING &bull; ~${item.estimatedWaitSecs}s</span>
+          <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#64748b;">Estimated Wait: ~${formatDuration(item.estimatedWaitSecs)}</small></div>
+          <span class="tag tag-wait">WAITING &bull; ~${formatDuration(item.estimatedWaitSecs)}</span>
         </div>`;
       }).join('');
     }
