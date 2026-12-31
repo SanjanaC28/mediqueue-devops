@@ -60,7 +60,7 @@
     <div class="booking-box">
       <input id="patientName" placeholder="Enter Patient Name (e.g. Rithu)" />
       <input id="doctorName" placeholder="Enter Doctor Name (e.g. Dr. Rav)" />
-      <button onclick="bookToken()">Generate Token</button>
+      <button id="bookBtn" onclick="bookToken()">Generate Token</button>
     </div>
 
     <div id="active-panel"></div>
@@ -82,6 +82,7 @@
       isSyncing = true;
       try {
         const res = await fetch(`${API_BASE}/queue`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         currentList = await res.json();
         renderQueue();
       } catch (e) {
@@ -96,15 +97,26 @@
       const doctor = document.getElementById('doctorName').value.trim();
       if (!patientName || !doctor) return alert('Please enter both Patient Name and Doctor Name');
 
-      await fetch(`${API_BASE}/appointments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patientName, doctor })
-      });
+      const btn = document.getElementById('bookBtn');
+      btn.disabled = true;
+      btn.innerText = 'Booking...';
 
-      document.getElementById('patientName').value = '';
-      document.getElementById('doctorName').value = '';
-      await loadQueue();
+      try {
+        const res = await fetch(`${API_BASE}/appointments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ patientName, doctor })
+        });
+        if (!res.ok) throw new Error(`Booking failed (${res.status})`);
+        document.getElementById('patientName').value = '';
+        document.getElementById('doctorName').value = '';
+        await loadQueue();
+      } catch (err) {
+        alert('Error creating token: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Generate Token';
+      }
     }
 
     async function completeToken(id) {
@@ -134,7 +146,6 @@
         const remSec = SLOT_SECS - elapsedSec;
         const pct = Math.min(100, Math.round((elapsedSec / SLOT_SECS) * 100));
 
-        // Trigger immediate backend sync right when 30s hits 0
         if (remSec === 0) {
           loadQueue();
         }
