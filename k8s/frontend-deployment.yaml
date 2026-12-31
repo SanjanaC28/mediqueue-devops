@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediqueue-frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mediqueue-frontend
+  template:
+    metadata:
+      labels:
+        app: mediqueue-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: sanjanaa28/mediqueue-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mediqueue-frontend-svc
+spec:
+  type: NodePort
+  selector:
+    app: mediqueue-frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080

@@ -9,7 +9,7 @@
   <h3>Live Queue</h3>
   <ul id="queue"></ul>
   <script>
-    const API = 'http://localhost:5000/api';
+    const API = 'http://localhost:30500/api';
     async function load() {
       const res = await fetch(API + '/queue');
       const data = await res.json();

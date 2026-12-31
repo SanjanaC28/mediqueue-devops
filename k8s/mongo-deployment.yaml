@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mediqueue-mongo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mediqueue-mongo
+  template:
+    metadata:
+      labels:
+        app: mediqueue-mongo
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:6
+          ports:
+            - containerPort: 27017
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+spec:
+  selector:
+    app: mediqueue-mongo
+  ports:
+    - port: 27017
+      targetPort: 27017
