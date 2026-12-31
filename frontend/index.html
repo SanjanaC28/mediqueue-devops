@@ -1,29 +1,189 @@
 <!DOCTYPE html>
-<html>
-<head><title>MediQueue - Clinic Token Portal</title></head>
-<body style="font-family: Arial; max-width: 600px; margin: 40px auto;">
-  <h2>MediQueue Clinic Appointment & Live Token System</h2>
-  <input id="name" placeholder="Patient Name" />
-  <input id="doc" placeholder="Doctor Name" />
-  <button onclick="book()">Generate Token</button>
-  <h3>Live Queue</h3>
-  <ul id="queue"></ul>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediQueue - 30s Smart Consultation & Live Queue</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { background: #f1f5f9; margin: 0; padding: 24px; color: #0f172a; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { background: #0f172a; color: #fff; padding: 22px 28px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .header h1 { margin: 0 0 6px; font-size: 22px; }
+    .header p { margin: 0; color: #94a3b8; font-size: 13px; }
+    .reset-btn { background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 8px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; }
+    .reset-btn:hover { background: #475569; }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+    .stat-card { background: #fff; padding: 16px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .stat-card span { font-size: 12px; color: #64748b; text-transform: uppercase; font-weight: 600; }
+    .stat-card h2 { margin: 6px 0 0; font-size: 26px; }
+
+    .booking-box { background: #fff; padding: 18px; border-radius: 10px; display: flex; gap: 10px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .booking-box input { flex: 1; padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+    .booking-box button { background: #2563eb; color: #fff; border: none; padding: 11px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .booking-box button:hover { background: #1d4ed8; }
+
+    .now-serving { background: #ecfdf5; border: 2px solid #10b981; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .now-serving-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .badge-live { background: #10b981; color: #fff; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .progress-wrap { background: #d1fae5; height: 12px; border-radius: 999px; overflow: hidden; margin-top: 14px; }
+    .progress-bar { background: #059669; height: 100%; transition: width 0.5s linear; }
+    .complete-btn { background: #059669; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .complete-btn:hover { background: #047857; }
+
+    .queue-section { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .queue-item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-bottom: 1px solid #e2e8f0; }
+    .queue-item:last-child { border-bottom: none; }
+    .tag { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .tag-next { background: #fef3c7; color: #b45309; }
+    .tag-wait { background: #e0e7ff; color: #3730a3; }
+    .tag-done { background: #f1f5f9; color: #64748b; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>MediQueue Clinic Appointment &amp; Live Token System</h1>
+        <p>Consultation Slot: 30 Seconds per Patient &bull; Auto-Advancing Live Queue</p>
+      </div>
+      <button class="reset-btn" onclick="resetQueue()">Reset Demo (#101)</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><span>In Consultation</span><h2 id="stat-serving">—</h2></div>
+      <div class="stat-card"><span>Next Up / Waiting</span><h2 id="stat-waiting">0</h2></div>
+      <div class="stat-card"><span>Completed</span><h2 id="stat-done">0</h2></div>
+    </div>
+
+    <div class="booking-box">
+      <input id="patientName" placeholder="Enter Patient Name (e.g. Rithu)" />
+      <input id="doctorName" placeholder="Enter Doctor Name (e.g. Dr. Rav)" />
+      <button onclick="bookToken()">Generate Token</button>
+    </div>
+
+    <div id="active-panel"></div>
+
+    <div class="queue-section">
+      <h3 style="margin-top:0;">Live Queue Progression</h3>
+      <div id="queue-list">Loading queue...</div>
+    </div>
+  </div>
+
   <script>
-    const API = 'http://localhost:30500/api';
-    async function load() {
-      const res = await fetch(API + '/queue');
-      const data = await res.json();
-      document.getElementById('queue').innerHTML = data.map(p => `<li>Token #${p.tokenNumber}: ${p.patientName} (${p.doctor}) - ${p.status}</li>`).join('');
+    const API_BASE = '/api';
+    const SLOT_SECS = 30;
+    let currentList = [];
+    let isSyncing = false;
+
+    async function loadQueue() {
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+        const res = await fetch(`${API_BASE}/queue`);
+        currentList = await res.json();
+        renderQueue();
+      } catch (e) {
+        console.error('Queue fetch error:', e);
+      } finally {
+        isSyncing = false;
+      }
     }
-    async function book() {
-      await fetch(API + '/appointments', {
+
+    async function bookToken() {
+      const patientName = document.getElementById('patientName').value.trim();
+      const doctor = document.getElementById('doctorName').value.trim();
+      if (!patientName || !doctor) return alert('Please enter both Patient Name and Doctor Name');
+
+      await fetch(`${API_BASE}/appointments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patientName: document.getElementById('name').value, doctor: document.getElementById('doc').value })
+        body: JSON.stringify({ patientName, doctor })
       });
-      load();
+
+      document.getElementById('patientName').value = '';
+      document.getElementById('doctorName').value = '';
+      await loadQueue();
     }
-    load();
+
+    async function completeToken(id) {
+      await fetch(`${API_BASE}/appointments/${id}/complete`, { method: 'PUT' });
+      await loadQueue();
+    }
+
+    async function resetQueue() {
+      await fetch(`${API_BASE}/queue/reset`, { method: 'DELETE' });
+      await loadQueue();
+    }
+
+    function renderQueue() {
+      const active = currentList.find(p => p.status === 'In Consultation');
+      const others = currentList.filter(p => p.status !== 'In Consultation');
+      const waitingCount = currentList.filter(p => p.status === 'Next Up' || p.status === 'Waiting').length;
+      const doneCount = currentList.filter(p => p.status === 'Completed').length;
+
+      document.getElementById('stat-serving').innerText = active ? `#${active.tokenNumber}` : 'None';
+      document.getElementById('stat-waiting').innerText = waitingCount;
+      document.getElementById('stat-done').innerText = doneCount;
+
+      const activePanel = document.getElementById('active-panel');
+      if (active) {
+        const started = active.startedAt ? new Date(active.startedAt).getTime() : Date.now();
+        const elapsedSec = Math.min(SLOT_SECS, Math.max(0, Math.floor((Date.now() - started) / 1000)));
+        const remSec = SLOT_SECS - elapsedSec;
+        const pct = Math.min(100, Math.round((elapsedSec / SLOT_SECS) * 100));
+
+        // Trigger immediate backend sync right when 30s hits 0
+        if (remSec === 0) {
+          loadQueue();
+        }
+
+        activePanel.innerHTML = `
+          <div class="now-serving">
+            <div class="now-serving-top">
+              <div>
+                <span class="badge-live">IN CONSULTATION (30 SEC SLOT)</span>
+                <h2 style="margin:8px 0 2px;">Token #${active.tokenNumber}: ${active.patientName}</h2>
+                <div style="color:#065f46;font-size:14px;">Doctor: <strong>${active.doctor}</strong> &bull; Auto-Completes in: <strong>00:${String(remSec).padStart(2, '0')}s</strong></div>
+              </div>
+              <button class="complete-btn" onclick="completeToken('${active._id}')">Complete Now &amp; Call Next &rarr;</button>
+            </div>
+            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%"></div></div>
+          </div>`;
+      } else {
+        activePanel.innerHTML = '';
+      }
+
+      const listEl = document.getElementById('queue-list');
+      if (others.length === 0) {
+        listEl.innerHTML = '<p style="color:#64748b;">No other patients in queue.</p>';
+        return;
+      }
+
+      listEl.innerHTML = others.map(item => {
+        if (item.status === 'Next Up') {
+          return `<div class="queue-item">
+            <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#b45309;">Status: Next Up (Enters consultation automatically after current 30s slot)</small></div>
+            <span class="tag tag-next">NEXT UP</span>
+          </div>`;
+        }
+        if (item.status === 'Completed') {
+          return `<div class="queue-item">
+            <div><span class="tag-done">Token #${item.tokenNumber}: ${item.patientName} (${item.doctor})</span></div>
+            <span class="tag tag-done">COMPLETED</span>
+          </div>`;
+        }
+        return `<div class="queue-item">
+          <div><strong>Token #${item.tokenNumber}: ${item.patientName}</strong> (${item.doctor})<br><small style="color:#64748b;">Estimated Wait: ~${item.estimatedWaitSecs} secs</small></div>
+          <span class="tag tag-wait">WAITING &bull; ~${item.estimatedWaitSecs}s</span>
+        </div>`;
+      }).join('');
+    }
+
+    setInterval(renderQueue, 500);
+    setInterval(loadQueue, 2000);
+    loadQueue();
   </script>
 </body>
 </html>
