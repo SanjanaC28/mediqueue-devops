@@ -13,7 +13,7 @@ spec:
         app: mediqueue-frontend
     spec:
       containers:
-        - name: frontend
+        - name: mediqueue-frontend
           image: sanjanaa28/mediqueue-frontend:latest
           imagePullPolicy: Always
           ports:
@@ -30,4 +30,4 @@ spec:
   ports:
     - port: 80
       targetPort: 80
-      nodePort: 30080
+      nodePort: 30090
