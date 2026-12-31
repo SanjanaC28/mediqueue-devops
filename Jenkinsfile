@@ -14,21 +14,22 @@ pipeline {
             }
         }
 
-        stage('2. Run API Tests (Newman)') {
-            steps {
-                bat '''
-                    cd backend
-                    call npm install
-                    start "MediQueueBackend" /B node server.js
-                    timeout /t 5 /nobreak > nul
-                    cd ..
-                    call newman run postman/mediqueue_collection.json
-                    set TEST_STATUS=%ERRORLEVEL%
-                    taskkill /F /IM node.exe /T 2>nul
-                    exit /b %TEST_STATUS%
-                '''
-            }
+stage('2. Run API Tests (Newman)') {
+        steps {
+            bat '''
+                cd backend
+                call npm install
+                start "MediQueueBackend" /B node server.js
+                ping 127.0.0.1 -n 6 > nul
+                cd ..
+                call npx --yes newman run postman/mediqueue_collection.json
+                set TEST_STATUS=%ERRORLEVEL%
+                taskkill /F /IM node.exe /T 2>nul
+                exit /b %TEST_STATUS%
+            '''
         }
+    }
+       
 
         stage('3. Build Docker Images') {
             steps {
