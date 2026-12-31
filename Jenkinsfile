@@ -63,5 +63,27 @@ stage('2. Run API Tests (Newman)') {
                 '''
             }
         }
+                stage('Check Kubernetes Connection') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'kubeconfig-docker-desktop',
+                        variable: 'KUBECONFIG_FILE'
+                    )
+                ]) {
+                    powershell '''
+                        Write-Host "Checking Kubernetes connection..."
+
+                        kubectl --kubeconfig "$env:KUBECONFIG_FILE" get nodes
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Kubernetes connection failed!"
+                        }
+
+                        Write-Host "Kubernetes connection successful!"
+                    '''
+                }
+            }
+        }
     }
 }
