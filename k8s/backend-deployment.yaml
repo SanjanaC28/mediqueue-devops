@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: YOUR_DOCKERHUB_USERNAME/mediqueue-backend:latest
+          image: sanjanaa28/mediqueue-backend:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 5000
