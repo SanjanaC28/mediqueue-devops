@@ -19,15 +19,33 @@ const Appointment = mongoose.model('Appointment', new mongoose.Schema({
 let tokenCounter = 100;
 
 app.post('/api/appointments', async (req, res) => {
-  tokenCounter += 1;
-  const item = { _id: Date.now().toString(), patientName: req.body.patientName, doctor: req.body.doctor, tokenNumber: tokenCounter, status: 'Waiting' };
-  if (mongoose.connection.readyState === 1) await Appointment.create(item);
-  res.status(201).json(item);
+  try {
+    tokenCounter += 1;
+    const item = {
+      patientName: req.body.patientName,
+      doctor: req.body.doctor,
+      tokenNumber: tokenCounter,
+      status: 'Waiting'
+    };
+    if (mongoose.connection.readyState === 1) {
+      const saved = await Appointment.create(item);
+      return res.status(201).json(saved);
+    }
+    res.status(201).json({ _id: Date.now().toString(), ...item });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/queue', async (req, res) => {
-  const list = mongoose.connection.readyState === 1 ? await Appointment.find() : [{ patientName: 'Demo Patient', doctor: 'Dr. Rao', tokenNumber: 101, status: 'Waiting' }];
-  res.status(200).json(list);
+  try {
+    const list = mongoose.connection.readyState === 1
+      ? await Appointment.find()
+      : [{ patientName: 'Demo Patient', doctor: 'Dr. Rao', tokenNumber: 101, status: 'Waiting' }];
+    res.status(200).json(list);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.listen(5000, () => console.log('MediQueue Backend running on port 5000'));
